@@ -1,39 +1,43 @@
 namespace Api.Features.Courses;
 
-using Application.Features.Courses.DeleteCourse;
+using Api.Authorization;
 using Api.Common.Extensions;
 using Application.Abstractions.Messaging;
 using Application.Features.Courses.CreateCourse;
+using Application.Features.Courses.DeleteCourse;
 using Application.Features.Courses.GetAllCourses;
 using Application.Features.Courses.GetCourseById;
 using Application.Features.Courses.UpdateCourse;
 using Domain.Common;
-using static Microsoft.EntityFrameworkCore.DbLoggerCategory;
 
 public static class CourseEndpoints
 {
     public static void MapCourseEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/courses")
-            .WithTags("Courses");
+            .WithTags("Courses")
+            .RequireAuthorization();
 
         group.MapGet("/", GetAll)
             .WithName("GetAllCourses")
             .WithSummary("Get all courses");
 
         group.MapPost("/", Create)
+            .RequireAuthorization(AuthorizationPolicies.RegistrarOnly)
             .WithName("CreateCourse")
             .WithSummary("Create a new course");
 
         group.MapGet("/{id:guid}", GetById)
             .WithName("GetCourseById")
             .WithSummary("Get course by ID");
-            
+
         group.MapPut("/{id:guid}", Update)
+            .RequireAuthorization(AuthorizationPolicies.RegistrarOnly)
             .WithName("UpdateCourse")
             .WithSummary("Update an existing course");
 
         group.MapDelete("/{id:guid}", Delete)
+            .RequireAuthorization(AuthorizationPolicies.RegistrarOnly)
             .WithName("DeleteCourse")
             .WithSummary("Delete a course");
     }
@@ -75,10 +79,10 @@ public static class CourseEndpoints
     }
 
     private static async Task<IResult> Update(
-    Guid id,
-    UpdateCourseRequest request,
-    ICommandHandler<UpdateCourseCommand, Result<UpdateCourseResponse>> handler,
-    CancellationToken cancellationToken)
+        Guid id,
+        UpdateCourseRequest request,
+        ICommandHandler<UpdateCourseCommand, Result<UpdateCourseResponse>> handler,
+        CancellationToken cancellationToken)
     {
         var command = new UpdateCourseCommand(id, request.Title, request.Code, request.Credits);
         var result = await handler.HandleAsync(command, cancellationToken);
@@ -87,10 +91,11 @@ public static class CourseEndpoints
             onSuccess: value => TypedResults.Ok(value),
             onFailure: _ => result.ToProblemDetails());
     }
+
     private static async Task<IResult> Delete(
-    Guid id,
-    ICommandHandler<DeleteCourseCommand, Result> handler,
-    CancellationToken cancellationToken)
+        Guid id,
+        ICommandHandler<DeleteCourseCommand, Result> handler,
+        CancellationToken cancellationToken)
     {
         var result = await handler.HandleAsync(
             new DeleteCourseCommand(id),
